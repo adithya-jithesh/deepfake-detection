@@ -7,7 +7,7 @@ from dashboard.lib import locked
 # nav and draws the list with st.page_link so it can pass disabled=True, which
 # st.navigation has no way to express.
 #
-# Streams is live, and its two per-stream pages are indented beneath it.
+# Detectors is live, and its two per-stream pages are indented beneath it.
 # Lip-sync and emotion share the Audio-Visual page as tabs.
 
 LOCKED_PAGES = [
@@ -15,7 +15,7 @@ LOCKED_PAGES = [
     "dashboard/pages/explainability.py",
 ]
 
-EXPECTED_NAV_ORDER = ["Overview", "Preprocessing", "Streams", "Visual", "Audio-Visual",
+EXPECTED_NAV_ORDER = ["Overview", "Preprocessing", "Detectors", "Visual", "Audio-Visual",
                       "Fusion", "Explainability", "Documentation"]
 
 STREAM_CHILDREN = ["Visual", "Audio-Visual"]
@@ -38,7 +38,7 @@ def test_exactly_the_locked_sections_are_disabled():
     links = {link.label: link for link in _nav_links()}
     for title in locked.locked_titles():
         assert links[title].disabled, title
-    for title in ["Overview", "Preprocessing", "Streams", "Documentation", *STREAM_CHILDREN]:
+    for title in ["Overview", "Preprocessing", "Detectors", "Documentation", *STREAM_CHILDREN]:
         assert not links[title].disabled, title
 
 
@@ -68,7 +68,7 @@ def test_every_locked_section_states_why_and_what_lands_there():
 
 def test_streams_is_no_longer_locked():
     """The unlock has to be complete: the nav entry, the spec list and the page body."""
-    assert "Streams" not in locked.locked_titles()
+    assert "Detectors" not in locked.locked_titles()
     at = AppTest.from_file("dashboard/pages/streams.py", default_timeout=180).run()
     assert not at.exception, at.exception
-    assert at.title[0].value == "Streams"
+    assert at.title[0].value == "Detectors"

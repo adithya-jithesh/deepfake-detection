@@ -220,6 +220,14 @@ def train_stream(config: StreamConfig, smoke: bool = False, resume: bool = False
     np.random.seed(config.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device} | stream: {config.stream_name} | backbone: {config.backbone_name}")
+    # AMP is a CUDA optimisation. On CPU autocast means bfloat16, and a CPU
+    # without native bf16 emulates it: measured at 19x SLOWER than fp32 on an
+    # EfficientNet-B0 forward pass. Leaving the flag on for a CPU run makes an
+    # already-slow run twenty times slower again, so it is overridden here
+    # rather than left as a trap in the config.
+    if device.type != "cuda" and config.use_amp:
+        config.use_amp = False
+        print("AMP disabled: it is a CUDA optimisation and would be ~19x slower on CPU.")
     if device.type == "cpu":
         print("WARNING: training on CPU will be very slow.")
 

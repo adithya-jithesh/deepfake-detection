@@ -18,6 +18,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from dashboard.lib import checkpoints
+from preprocessing.dataset import VISUAL_FAKE_TYPES
 
 
 def render_checkpoint_picker(st, stream_name: str, ns: str, store: dict | None = None
@@ -117,3 +118,92 @@ def render_disabled_model_box(st, name: str, role: str, note: str, key: str):
             st.button("Run encoder", key=f"{key}_run", disabled=True, help=note,
                       width="stretch")
         st.caption(note)
+
+
+def render_label_context(st, row: dict | None):
+    """What ground truth the visual stream's prediction is answerable to.
+
+    A visual stream is trained on the VIDEO TRACK's authenticity, not the clip
+    label: preprocessing/dataset.py maps FakeVideo-* to 1 and RealVideo-* to 0,
+    because a stream that never hears the audio cannot be asked about it. The two
+    disagree on every RealVideo-FakeAudio clip, where a cloned voice sits over
+    untouched video: the clip is labelled fake, and a visual stream answering
+    "real" is correct.
+
+    Without this box that reads as the model being wrong, or the labels being
+    inverted, which is exactly the conclusion the page invited before.
+    """
+    if not row:
+        return
+    mtype = row.get("manipulation_type") or "unknown"
+    clip_fake = int(row.get("label", 0)) == 1
+    visual_fake = mtype in VISUAL_FAKE_TYPES
+
+    with st.container(border=True):
+        st.markdown("**What this prediction is answerable to**")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Video track", "fake" if visual_fake else "real",
+                  help="What this stream is trained to predict: FakeVideo-* is fake, "
+                       "RealVideo-* is real.")
+        c2.metric("Whole clip", "fake" if clip_fake else "real",
+                  help="The dataset's clip label, counting audio as well.")
+        c3.metric("Manipulation", mtype)
+
+    if clip_fake and not visual_fake:
+        st.info(
+            f"**This clip is labelled fake, and a low fake probability here is the right "
+            f"answer.** `{mtype}` means the audio was replaced and the video was never "
+            f"touched, so there is nothing for a visual stream to find. Catching it is the "
+            f"lip-sync and emotion streams' job, which is why they exist.")
+
+
+def render_checkpoint_metrics(st, checkpoint):
+    """Held-out metrics for the loaded checkpoint, measured by evaluate_stream.
+
+    Read from disk rather than computed here: these are a 300-clip pass and this
+    page holds one clip. Falls back to the validation metrics stored inside the
+    checkpoint, labelled as such, because validation selected the checkpoint and
+    therefore cannot be an unbiased estimate of anything.
+    """
+    import torch
+    from evaluation.evaluate_stream import load_metrics
+
+    metrics, source, n_clips = load_metrics(checkpoint, "test"), "test", None
+    if metrics is not None:
+        n_clips = metrics.get("n_clips")
+    else:
+        try:
+            state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        except Exception:
+            return
+        metrics, source = state.get("val_metrics"), "validation"
+        if not metrics:
+            return
+
+    with st.container(border=True):
+        st.markdown(f"**Held-out performance**  ·  {source} split"
+                    + (f", {n_clips} clips" if n_clips else ""))
+        cols = st.columns(6)
+        for col, (label, key, helptext) in zip(cols, (
+                ("Accuracy", "accuracy", "Fraction of clips called correctly at threshold 0.5."),
+                ("AUC-ROC", "auc_roc", "Threshold-free ranking quality. This is what selects the "
+                                       "checkpoint, because it does not depend on where 0.5 falls."),
+                ("Precision", "precision", "Of the clips called fake, how many were."),
+                ("Recall", "recall", "Of the fake clips, how many were caught."),
+                ("F1", "f1", "Harmonic mean of precision and recall."),
+                ("EER", "eer", "Equal error rate: the rate where false accepts and false rejects "
+                               "meet. Lower is better, and unlike the four to its left it does "
+                               "not depend on the 0.5 threshold."))):
+            value = metrics.get(key)
+            col.metric(label, "n/a" if value is None else f"{float(value):.3f}", help=helptext)
+
+        cm = metrics.get("confusion_matrix")
+        if cm:
+            (tn, fp), (fn, tp) = cm
+            st.caption(f"Confusion matrix: {tp} fake caught, {fn} missed, "
+                       f"{tn} real passed, {fp} real wrongly flagged. "
+                       f"Fake here means a fake VIDEO track.")
+        if source == "validation":
+            st.caption("Validation selected this checkpoint, so these numbers are optimistic. "
+                       "Run `python -m evaluation.evaluate_stream --stream <name>` for the "
+                       "held-out test split and this box switches to it.")

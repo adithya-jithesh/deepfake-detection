@@ -42,7 +42,7 @@ def test_overview_states_build_status_without_overclaiming():
 
 def test_overview_points_at_every_live_page():
     body = _body()
-    for page in ("Preprocessing", "Streams", "Audio-Visual", "Documentation"):
+    for page in ("Preprocessing", "Detectors", "Audio-Visual", "Documentation"):
         assert page in body, page
 
 

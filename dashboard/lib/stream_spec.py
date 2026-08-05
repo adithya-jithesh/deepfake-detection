@@ -11,13 +11,13 @@ Overview page.
 """
 
 STREAMS = {
-    "title": "Streams",
+    "title": "Detectors",
     "note": "Five feature streams feed fusion, on two pages: Visual walks one clip through one "
             "backbone a stage at a time, and Audio-Visual holds the two cross-modal streams.",
     "views": [
-        ("Visual", "Xception, EfficientNet-B0 and DINOv3 over the face-crop sequence. Configure "
-                   "the temporal model, hidden size, embedding dim and freezing, then run a clip "
-                   "and watch the activations at every backbone stage."),
+        ("Visual", "Xception, EfficientNet-B0 and DINOv3 over the face-crop sequence. Load a "
+                   "checkpoint, run a clip, and watch the activations at every backbone stage. "
+                   "The architecture is fixed to match the trained weights."),
         ("Lip-Sync", "AV-HuBERT over the mouth crop against Whisper over the audio, compared by "
                      "cross-attention. Produces the synchronisation-mismatch vector. Stage 4."),
         ("Emotion", "HSEmotions over the face against Wav2Vec2 over the voice, same mechanism. "

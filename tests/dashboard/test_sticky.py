@@ -80,5 +80,6 @@ def test_run_state_defaults_are_a_copy_not_the_shared_template():
     """A mutation through one backbone must not rewrite the defaults for the others."""
     _clear()
     sticky.run_state("xception")["seed"] = 999
-    assert sticky.RUN_DEFAULTS["seed"] == 42
-    assert sticky.run_state("dinov3")["seed"] == 42
+    # None is the default because a blank Seed box means "random each run".
+    assert sticky.RUN_DEFAULTS["seed"] is None
+    assert sticky.run_state("dinov3")["seed"] is None

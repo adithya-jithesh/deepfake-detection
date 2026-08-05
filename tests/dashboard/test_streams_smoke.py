@@ -88,13 +88,23 @@ def test_visual_page_offers_every_backbone_and_no_training():
     assert "train" not in " ".join(b.label for b in at.button).lower()
 
 
-def test_hub_settings_reach_the_subpage():
-    """The hub configures, the subpage runs, so the settings have to survive the trip."""
-    at = _page(VISUAL, stream_cfg_xception={**stream_pages.DEFAULTS,
-                                                 "temporal": "GRU", "dim": 512},
-               visual_backbone="xception")
-    assert at.selectbox(key="visual_xception_temporal").value == "GRU"
-    assert at.session_state["stream_cfg_xception"]["dim"] == 512
+def test_the_architecture_is_shown_but_not_editable():
+    """Every checkpoint was trained under these exact values, so a control that can
+    move them only ever produces a model the weights no longer fit."""
+    at = _page(VISUAL, visual_backbone="xception")
+    keys = [w.key for w in at.selectbox] + [w.key for w in at.slider] +            [w.key for w in at.checkbox] + [w.key for w in at.select_slider]
+    for gone in ("temporal", "hidden", "dim", "freeze"):
+        assert not any(k and k.endswith(gone) for k in keys), (gone, keys)
+    body = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "BiLSTM" in body and "frozen" in body
+
+
+def test_a_blank_seed_means_random_rather_than_a_disabled_box():
+    """Blank is a real state now: no checkbox gates it, and nothing is pre-filled."""
+    at = _page(VISUAL, visual_backbone="xception")
+    assert not any(w.key and "fixed_seed" in w.key for w in at.checkbox)
+    seed = at.number_input(key="visual_seed_xception")
+    assert seed.value is None
 
 
 def test_cross_modal_pages_label_the_attention_view_as_a_mechanism():

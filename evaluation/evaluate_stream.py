@@ -15,6 +15,7 @@ Run:  python -m evaluation.evaluate_stream --stream xception
       python -m evaluation.evaluate_stream --stream xception --checkpoint models/streams/xception/last.pt
 """
 import sys
+import json
 import argparse
 import dataclasses
 from pathlib import Path
@@ -65,7 +66,17 @@ def config_from_checkpoint(state: dict, stream_name: str) -> StreamConfig:
 
 @torch.no_grad()
 def collect_logits(model, loader, device, use_amp):
-    """Run the split once, returning raw logits, labels and clip ids."""
+    """Run the split once, returning raw logits, labels and clip ids.
+
+    AMP is forced off anywhere but CUDA. The flag lives in the checkpoint's
+    config, where it was set for a 6GB GPU, but on CPU autocast means bfloat16,
+    and a CPU without native bf16 emulates it: measured at 10.1s per batch of 2
+    against 0.52s in fp32, a 19x pessimisation that turned a 1-minute pass over
+    the test split into 25.
+    """
+    if use_amp and device.type != "cuda":
+        print(f"  AMP off: it is a CUDA optimisation and this run is on {device.type}")
+        use_amp = False
     model.eval()
     all_logits, all_labels, all_ids = [], [], []
     for frames, _audio, labels, clip_ids in loader:
@@ -112,6 +123,37 @@ def calibration_report(logits: np.ndarray, labels: np.ndarray) -> str:
     return "\n".join(lines)
 
 
+def metrics_path(checkpoint: Path, split: str) -> Path:
+    """Where this split's metrics are cached, beside the checkpoint they describe."""
+    return Path(checkpoint).parent / f"{split}_metrics.json"
+
+
+def write_metrics(checkpoint: Path, split: str, metrics: dict, n_clips: int) -> Path:
+    """Persist the metrics next to the checkpoint so the dashboard can read them.
+
+    The dashboard cannot compute these itself: it holds one clip, and these are a
+    300-clip pass. Writing them here means the number the dashboard shows is one
+    this script actually measured, rather than a claim typed into the UI.
+    """
+    out = metrics_path(checkpoint, split)
+    payload = {"split": split, "n_clips": int(n_clips),
+               "checkpoint": Path(checkpoint).name, **metrics}
+    out.write_text(json.dumps(payload, indent=2))
+    print(f"\nWrote {out.relative_to(_REPO_ROOT) if out.is_relative_to(_REPO_ROOT) else out}")
+    return out
+
+
+def load_metrics(checkpoint: Path, split: str = "test") -> dict | None:
+    """The cached metrics for this checkpoint and split, or None if never run."""
+    path = metrics_path(checkpoint, split)
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def evaluate_stream(stream: str, split: str = "test", checkpoint: Path | None = None) -> dict:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt_path = Path(checkpoint) if checkpoint else CKPT_DIR / stream / "best.pt"
@@ -147,6 +189,8 @@ def evaluate_stream(stream: str, split: str = "test", checkpoint: Path | None = 
           f"logloss={metrics['log_loss']:.5f}")
     print("\nprobability distribution:")
     print(calibration_report(logits, labels))
+
+    write_metrics(ckpt_path, split, metrics, len(dataset))
     return metrics
 
 

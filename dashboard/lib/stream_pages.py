@@ -87,26 +87,28 @@ def build_config(key: str) -> StreamConfig:
     )
 
 
-def render_config_controls(container, key: str, ns: str) -> dict:
-    """The four architecture controls, writing back into the stored settings.
+def render_locked_architecture(container, key: str) -> dict:
+    """The architecture, shown and not editable.
 
-    `ns` namespaces the widget keys, so the hub and a subpage can both render the
-    controls for the same model without colliding.
+    These four were sliders once, which was a trap rather than a feature. Every
+    trained checkpoint was written under exactly these values, so moving any of
+    them produced a model whose shapes no longer matched the weights you were
+    about to load, and the page happily ran the mismatch. There is also nothing
+    to learn from the result: an untrained architecture's forward pass says
+    nothing about whether the architecture is good.
+
+    They stay in the settings store rather than becoming literals here, because
+    build_config still reads them and a later stage may want to sweep them from a
+    script. This function is the reason the values no longer drift.
     """
     current = settings(key)
-    labels = list(TEMPORAL)
     c1, c2 = container.columns(2)
-    temporal = c1.selectbox("Temporal model", labels, key=f"{ns}_{key}_temporal",
-                            index=labels.index(current["temporal"]))
-    hidden = c1.slider("Temporal hidden", 64, 512, int(current["hidden"]), step=64,
-                       key=f"{ns}_{key}_hidden", disabled=temporal == "Mean-pool",
-                       help="Ignored when mean-pooling, which has no hidden state.")
-    dim = c2.select_slider("Embedding dim", [128, 256, 512], int(current["dim"]),
-                           key=f"{ns}_{key}_dim",
-                           help="The width every stream is projected to before fusion.")
-    freeze = c2.checkbox("Freeze backbone", value=bool(current["freeze"]),
-                         key=f"{ns}_{key}_freeze")
-    current.update(temporal=temporal, hidden=hidden, dim=dim, freeze=freeze)
+    c1.caption(f"Temporal model  ·  **{current['temporal']}**")
+    c1.caption(f"Temporal hidden  ·  **{current['hidden']}**")
+    c2.caption(f"Embedding dim  ·  **{current['dim']}**")
+    c2.caption(f"Backbone  ·  **{'frozen' if current['freeze'] else 'trainable'}**")
+    container.caption("Fixed to match the trained checkpoints. Changing any of these would "
+                      "reshape the model so the weights no longer fit it.")
     return current
 
 

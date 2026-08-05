@@ -21,7 +21,7 @@ import streamlit as st
 from dashboard.lib import stream_pages
 from dashboard.lib.stream_spec import STREAMS
 
-st.title("Streams")
+st.title("Detectors")
 st.caption(STREAMS["note"])
 
 stream_pages.render_inherited_clip(st)

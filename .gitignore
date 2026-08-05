@@ -45,6 +45,10 @@ checkpoints/**
 # retrained, and detection cannot run without them. Tracked in git directly
 # rather than LFS at that size.
 !checkpoints/yunet/*.onnx
+# Held-out metrics written by evaluate_stream, a few hundred bytes each. They
+# belong beside the checkpoint they describe: the dashboard reads them, and a
+# fresh clone should show measured numbers rather than an empty box.
+!checkpoints/*/*_metrics.json
 runs/
 
 # IDE / OS

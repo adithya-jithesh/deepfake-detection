@@ -26,7 +26,10 @@ CLIP_DEFAULTS = {"n_frames": 16, "window": 0.35}
 # together so a trace can never be compared against a signature from another run.
 # The checkpoint is remembered as the picker's LABEL, not the resolved Path, so a
 # file that disappeared from disk falls back to untrained instead of erroring.
-RUN_DEFAULTS = {"detail": 0, "fixed_seed": True, "seed": 42,
+# seed=None means the Seed box starts blank, which is the "random each run"
+# state. fixed_seed is derived from it rather than set independently: the two
+# used to be a checkbox and a number that could disagree.
+RUN_DEFAULTS = {"detail": 0, "fixed_seed": False, "seed": None,
                 "ckpt_choice": None, "wandb_ref": "",
                 "trace": None, "signature": None}
 

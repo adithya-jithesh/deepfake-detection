@@ -31,7 +31,7 @@ st.set_page_config(page_title="Preprocessing dashboard", layout="wide")
 PAGES = [
     (st.Page("pages/overview.py", title="Overview", default=True), None, False),
     (st.Page("pages/preprocess.py", title="Preprocessing"), None, False),
-    (st.Page("pages/streams.py", title="Streams"), None, False),
+    (st.Page("pages/streams.py", title="Detectors"), None, False),
     (st.Page("pages/stream_visual.py", title="Visual"), None, True),
     (st.Page("pages/audiovisual.py", title="Audio-Visual"), None, True),
     (st.Page("pages/fusion.py", title="Fusion"), FUSION, False),

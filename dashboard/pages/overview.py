@@ -61,7 +61,7 @@ rather than a current result. Training is not written yet, and the lip-sync and 
 fusion, evaluation and explainability are designed but not built.
 
 Start on Preprocessing. Pick a clip or upload a video, then step through the visual and audio tabs,
-where each stage is a toggle applied on top of the last. Streams picks the result up: Visual walks
+where each stage is a toggle applied on top of the last. Detectors picks the result up: Visual walks
 one clip through one backbone a stage at a time, and Audio-Visual holds the two cross-modal
 streams. Fusion and Explainability are locked, and each says what unlocks it. Documentation is the
 reference for how any of it works.
@@ -69,4 +69,4 @@ reference for how any of it works.
 
     st.info("Nothing in this dashboard trains a model or writes to `data/processed/`. Training runs "
             "elsewhere as a background script or a Kaggle run, tracked in W&B; what comes back here "
-            "is a checkpoint the Streams pages can load.")
+            "is a checkpoint the detector pages can load.")

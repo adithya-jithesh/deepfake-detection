@@ -61,15 +61,20 @@ setup = st.expander(f"Set up the run  ·  `{backbone_name}`",
 
 with setup:
     st.markdown("**Architecture**")
-    stream_pages.render_config_controls(st, key, ns="visual")
+    stream_pages.render_locked_architecture(st, key)
 
+    st.divider()
     st.markdown("**Weights**")
     checkpoint = stream_ui.render_checkpoint_picker(st, key, ns=f"visual_{key}",
                                                     store=run_store)
 
+    st.divider()
     st.markdown("**Clip**")
     video_path = stream_pages.render_inherited_clip(st)
     config = stream_pages.build_config(key)
+
+    st.divider()
+    st.markdown("**Run options**")
     # The frame count follows the Preprocessing page's slider, so lowering it
     # there can strand this value above its own maximum, which Streamlit treats
     # as an error rather than clamping.
@@ -81,29 +86,43 @@ with setup:
     if run_store["detail"] > last_frame:
         run_store["detail"] = last_frame
         st.session_state.pop(detail_key, None)
+    # One widget per column, so the two rows line up. The old layout stacked a
+    # checkbox and an input in the right column against a single input in the
+    # left, which left the labels on different baselines.
     c1, c2 = st.columns(2)
     detail_frame = c1.number_input(
         "Detail frame", 0, last_frame, key=detail_key,
-        **sticky.widget_default(run_store, "detail", detail_key),
-        help="Which frame keeps its full activations. Every frame gets a summary map; "
-             "holding all channels of all frames would cost a few hundred megabytes.")
-    fixed_seed = c2.checkbox(
-        "Fixed seed", value=bool(run_store["fixed_seed"]), key=f"visual_fixed_seed_{key}",
-        help="Seed before building, so an untrained model gives the same answer twice. "
-             "Ignored once a checkpoint is loaded.")
-    seed = c2.number_input("Seed", 0, 999999, int(run_store["seed"]),
-                           key=f"visual_seed_{key}", disabled=not fixed_seed)
+        **sticky.widget_default(run_store, "detail", detail_key))
+    c1.caption(f"Every one of the {config.num_frames} frames gets a summary heat map. This one "
+               "frame additionally keeps its full per-channel activations, which is what the "
+               "single overlaid image and the strongest-channel grid at each backbone stage are "
+               "drawn from. Only one, because holding every channel of every frame costs a few "
+               "hundred megabytes.")
+
+    # value=None so an empty box is a real state, not a placeholder. Blank means
+    # seed nothing and take whatever initialisation you get; a number means seed
+    # before building, so an untrained model answers the same way twice.
+    seed_input = c2.number_input(
+        "Seed", min_value=0, max_value=999999, key=f"visual_seed_{key}",
+        **sticky.widget_default(run_store, "seed", f"visual_seed_{key}"),
+        placeholder="random")
+    c2.caption("Leave blank for a random initialisation each run. Enter a number to seed before "
+               "building, so an untrained model gives the same answer twice. Either way this is "
+               "ignored once a checkpoint is loaded, since then the weights come from the file.")
 
 # Outside the expander on purpose: it collapses once a run exists, and the one
 # control you always need is the one that starts the next run.
 run = st.button("Run this clip through the model", type="primary", width="stretch",
                 disabled=video_path is None, key="visual_run")
 
-run_store.update(detail=int(detail_frame), fixed_seed=bool(fixed_seed), seed=int(seed))
+fixed_seed = seed_input is not None
+seed = int(seed_input) if fixed_seed else None
+run_store.update(detail=int(detail_frame), fixed_seed=fixed_seed, seed=seed)
 
-signature = (key, config.temporal_type, config.temporal_hidden, config.common_dim,
-             config.freeze_backbone, str(checkpoint), video_path, int(detail_frame),
-             bool(fixed_seed), int(seed))
+# The architecture is locked, so it can no longer go stale and is out of the
+# signature. A blank seed carries as None, which is a state of its own: it means
+# the next run will differ from this one by design.
+signature = (key, str(checkpoint), video_path, int(detail_frame), seed)
 
 
 def _run_trace():
@@ -156,6 +175,11 @@ m1.metric("Backbone features", counts["feature_dim"])
 m2.metric("Embedding dim", counts["embedding_dim"])
 m3.metric("Total params", f"{counts['total'] / 1e6:.1f}M")
 m4.metric("Trainable params", f"{counts['trainable'] / 1e6:.1f}M")
+
+stream_ui.render_label_context(st, st.session_state.get("pp_row"))
+
+if checkpoint is not None:
+    stream_ui.render_checkpoint_metrics(st, checkpoint)
 
 st.divider()
 
@@ -301,8 +325,11 @@ with st.container(border=True):
     left.markdown("**6 · Development head**")
     left.caption("A single linear layer to one logit, so a stream's standalone power can be "
                  "measured before fusion exists. Fusion discards it and reads the embedding.")
-    right.metric("Fake probability", f"{trace.prob:.3f}")
-    right.caption(f"logit {trace.logit:.4f}")
+    # Spelled out in the label, not just in a caption above. The number on its own
+    # reads as a verdict on the clip, and it is not: it is a verdict on the video
+    # track, which is a different question on any RealVideo-FakeAudio clip.
+    right.metric("P(video track is fake)", f"{trace.prob:.3f}")
+    right.caption(f"logit {trace.logit:.4f}  ·  0 means the video looks genuine, 1 manipulated")
     if checkpoint is None:
         right.warning("These weights are untrained, so this number is a plumbing check and not a "
                       "detection. Load a checkpoint to make it mean something.")
