@@ -1,11 +1,11 @@
 from streamlit.testing.v1 import AppTest
 
-# The Overview page is the landing page: the problem, what preprocessing hands
-# over, an honest build status, and where to go next. It is deliberately short,
-# and the architecture diagram it used to carry has been taken off it. The
-# in-depth reference lives on the Documentation page (see
-# test_documentation_smoke.py).
-# Overview must stay static, no model loads, no decoding, no data/ access.
+# The Overview page is the landing page, and it is prose: why the system is
+# shaped the way it is, and what is actually built. The specification (tensor
+# shapes, per-step mechanics) lives on the Documentation page, so these tests
+# check the argument and the honesty of the status rather than any layout.
+# Overview must stay static: no model loads, no decoding, no data/ access.
+
 
 def _page():
     at = AppTest.from_file("dashboard/pages/overview.py", default_timeout=30).run()
@@ -13,34 +13,37 @@ def _page():
     return at
 
 
-def test_overview_has_the_four_landing_sections():
-    headers = [h.value for h in _page().header]
-    assert headers == ["The problem", "What preprocessing produces", "Status", "Where to go"]
+def _body():
+    return " ".join(m.value for m in _page().markdown)
 
 
-def test_overview_carries_no_images():
-    """The diagram was removed to keep the landing page short. It lives in the README."""
-    assert not _page().get("imgs")
+def test_overview_is_prose_not_a_specification():
+    """Tables, headers and code blocks belong to Documentation, not the landing page."""
+    at = _page()
+    assert not at.header, [h.value for h in at.header]
+    assert not at.code, [c.value for c in at.code]
+    assert not at.get("imgs")
 
 
-def test_overview_carries_the_tensor_contract():
-    contract = " ".join(c.value for c in _page().code)
-    assert "faces  [16, 3, 224, 224]" in contract
-    assert "mouth  [16, 3,  96,  96]" in contract
-    assert "audio  [16, 5600]" in contract
+def test_overview_makes_the_cross_modal_argument():
+    """The whole design rests on it, so the page has to actually say why."""
+    body = _body()
+    assert "lip-sync" in body.lower()
+    # The reason there is no standalone audio classifier is a decision worth stating.
+    assert "no standalone audio classifier" in body
 
 
 def test_overview_states_build_status_without_overclaiming():
-    body = " ".join(m.value for m in _page().markdown)
-    # The streams are named, but training is stated as not written, the honest
-    # status is the point of the section.
-    assert "EfficientNet-B0" in body and "Xception" in body and "DINOv3" in body
-    assert "Not written" in body
+    body = _body()
+    # The earlier result is quoted with the reason it no longer counts.
+    assert "0.994" in body and "bar to re-clear" in body
+    assert "Training is not written" in body
 
 
-def test_overview_points_at_the_documentation_page():
-    body = " ".join(m.value for m in _page().markdown)
-    assert "Documentation" in body
+def test_overview_points_at_every_live_page():
+    body = _body()
+    for page in ("Preprocessing", "Streams", "Audio-Visual", "Documentation"):
+        assert page in body, page
 
 
 def test_overview_is_static_and_touches_no_data():

@@ -1,10 +1,12 @@
 """Overview: the landing page.
 
-Says what the problem is, what the system produces, and what is built. How
-anything works belongs on the Documentation page; this page links there instead
-of explaining it twice.
+Prose, deliberately. This page exists to explain the idea to someone who has not
+seen the project, and an idea explained in tables and bullet lists reads as a
+specification rather than an argument. The specification is the Documentation
+page; this one says why the system is shaped the way it is, and what is actually
+built.
 
-This is also the one place that states the "no training here" rule, so the other
+It is also the one place that states the "no training here" rule, so the other
 pages do not each repeat it.
 
 Static by construction: no model loads, no decoding, no data/ access, so it opens
@@ -21,71 +23,50 @@ import streamlit as st
 
 # app.py sets layout="wide" because the Preprocessing page needs the room for its
 # 8-per-row frame grids, and Streamlit has no per-page override. This page is
-# almost entirely prose, and prose set across 1200px is genuinely hard to read, so
-# everything renders inside one bounded column. Left-aligned with a wide right
-# margin rather than centred: it reads as an editorial column instead of a narrow
-# box floating in the middle of the screen.
+# entirely prose, and prose set across 1200px is genuinely hard to read, so it
+# renders inside one bounded column. Left-aligned with a wide right margin rather
+# than centred: it reads as an editorial column instead of a narrow box floating
+# in the middle of the screen.
 body, _ = st.columns([5, 3], gap="large")
 
 with body:
     st.title("Audio-Visual Deepfake Detection")
-    st.caption("Three detection principles over one clip: visual artifacts, audio-visual "
-               "synchrony, and audio-visual affect.")
 
-    st.header("The problem")
     st.markdown("""
-"Deepfake" is not one thing, and the kinds hide in different places.
+Most of FakeAVCeleb is not the kind of deepfake people picture. Only about a fifth of its clips are
+face swaps, where the whole face is synthetic and the blending seams and colour drift are there to
+be found. Nearly three quarters are lip-sync repaints, where genuine video has had its mouth region
+redrawn to match new audio, and a few hundred are voice clones where the video was never touched at
+all. A detector trained to notice manufacturing residue does well on the first group and steadily
+worse on the rest, because there is steadily less residue to notice.
 
-| Family | Methods | Clips | Where the evidence is |
-|---|---|---|---|
-| **Face swap** | `fsgan`, `faceswap` | 4,694 | In the pixels. The whole face is synthetic. The tractable case. |
-| **Lip-sync repaint** | `wav2lip` | 15,872 | Barely in the pixels. Only the mouth is repainted, and compression erases most of it. |
-| **Voice clone** | `rtvc` | 500 | Nowhere in the pixels. The video track is genuine. |
+What those manipulations cannot repair is agreement between the two tracks. A real recording
+captures one physical event twice, as light off a moving mouth and as the sound that mouth made,
+and synthesis breaks the correspondence in a way that survives compression and resolution loss. So
+this project runs artifact detectors and cross-modal detectors side by side: three visual backbones
+over the face crops, and two streams that compare the tracks against each other rather than judging
+either one alone. There is no standalone audio classifier, because whether a voice matches a mouth
+is a more answerable question than whether a voice sounds synthetic.
 
-What the last two cannot repair is agreement between the two tracks. A real recording captures one
-physical event twice, as light off a moving mouth and as the sound that mouth made, and synthesis
-breaks that correspondence in a way compression does not. So alongside the artifact detectors this
-system measures disagreement between face and voice, which is why it has no standalone audio
-classifier.
+Every stream hands fusion a 256-dimensional embedding instead of a score, and fusion learns from
+the five together. That is the point of the design. Averaging five scores cannot express "the
+pixels look clean but the mouth and the audio disagree", which is precisely the case three quarters
+of the dataset presents.
+
+Preprocessing is built, and it is shared: the same functions run in the batch pipeline and in this
+dashboard, so the tensors you step through here are the tensors a model receives. The three visual
+backbones are wired, and an earlier build of the visual stream reached 0.963 test accuracy and
+0.994 AUC in-distribution. The crop has changed since then, so treat that as the bar to re-clear
+rather than a current result. Training is not written yet, and the lip-sync and emotion streams,
+fusion, evaluation and explainability are designed but not built.
+
+Start on Preprocessing. Pick a clip or upload a video, then step through the visual and audio tabs,
+where each stage is a toggle applied on top of the last. Streams picks the result up: Visual walks
+one clip through one backbone a stage at a time, and Audio-Visual holds the two cross-modal
+streams. Fusion and Explainability are locked, and each says what unlocks it. Documentation is the
+reference for how any of it works.
 """)
 
-    st.header("What preprocessing produces")
-    st.code("""faces  [16, 3, 224, 224]   ->  visual streams, emotion stream
-mouth  [16, 3,  96,  96]   ->  lip-sync stream
-audio  [16, 5600]          ->  lip-sync stream, emotion stream""", language="text")
-    st.markdown("""
-All three are indexed by the **same 16 timestamps**, so frame *i* and audio window *i* describe the
-same instant. Each of the five streams then emits a 256-dimensional embedding rather than a score,
-so fusion can represent "artifact evidence is weak but synchrony evidence is strong". That
-conjunction is what no weighted average of five scores can express.
-""")
-
-    st.header("Status")
-    st.markdown("""
-| Component | State |
-|---|---|
-| Preprocessing | Built. Shared functions in `preprocessing/ops/`, called by both the batch pipeline and this dashboard. |
-| Manifests and splits | Built. Identity-disjoint, verified by `verify_splits.py`. |
-| Visual stream module | Built. EfficientNet-B0, Xception and DINOv3 all wired. |
-| Training | Not written. |
-| Lip-sync and emotion streams | Designed. Stages 4 and 5. |
-| Fusion, evaluation, explainability | Designed. Stages 6, 7 and 10. |
-""")
-    st.caption("An earlier build of the visual stream reached test accuracy 0.963 and AUC 0.994 "
-               "in-distribution. The crop has changed since then, so that is the bar to re-clear "
-               "rather than a current result.")
-
-    st.header("Where to go")
-    st.markdown("""
-**Preprocessing** is the working page: pick a clip or upload a video, then step through the visual
-and audio tabs to the exact tensor a model receives.
-
-**Streams** picks that tensor up, with a page per stream that walks one clip through the model a
-stage at a time. **Audio-Visual** holds the two cross-modal streams.
-
-**Fusion** and **Explainability** are locked, and each says what unlocks it. **Documentation**
-covers how every step works.
-""")
     st.info("Nothing in this dashboard trains a model or writes to `data/processed/`. Training runs "
             "elsewhere as a background script or a Kaggle run, tracked in W&B; what comes back here "
             "is a checkpoint the Streams pages can load.")
