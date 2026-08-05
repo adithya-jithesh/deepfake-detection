@@ -35,9 +35,12 @@ def test_overview_makes_the_cross_modal_argument():
 
 def test_overview_states_build_status_without_overclaiming():
     body = _body()
-    # The earlier result is quoted with the reason it no longer counts.
-    assert "0.994" in body and "bar to re-clear" in body
-    assert "Training is not written" in body
+    # Numbers are quoted with the split they came from, and with what they are a
+    # verdict on, since a visual stream predicts the video track and not the clip.
+    assert "held-out test split" in body and "0.996" in body
+    assert "video track" in body
+    # The untrained third backbone is named as untrained rather than glossed.
+    assert "DINOv3 is wired but has no trained weights" in body
 
 
 def test_overview_points_at_every_live_page():

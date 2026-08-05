@@ -54,11 +54,11 @@ pixels look clean but the mouth and the audio disagree", which is precisely the 
 of the dataset presents.
 
 Preprocessing is built, and it is shared: the same functions run in the batch pipeline and in this
-dashboard, so the tensors you step through here are the tensors a model receives. The three visual
-backbones are wired, and an earlier build of the visual stream reached 0.963 test accuracy and
-0.994 AUC in-distribution. The crop has changed since then, so treat that as the bar to re-clear
-rather than a current result. Training is not written yet, and the lip-sync and emotion streams,
-fusion, evaluation and explainability are designed but not built.
+dashboard, so the tensors you step through here are the tensors a model receives. Two of the three
+visual backbones are trained. On the held-out test split of 300 clips, EfficientNet-B0 scores 0.977
+accuracy and 0.996 AUC, and Xception 0.943 and 0.990, both measured against the video track's
+authenticity rather than the clip label. DINOv3 is wired but has no trained weights yet. The
+lip-sync and emotion streams, fusion and explainability are designed and not built.
 
 Start on Preprocessing. Pick a clip or upload a video, then step through the visual and audio tabs,
 where each stage is a toggle applied on top of the last. Detectors picks the result up: Visual walks
