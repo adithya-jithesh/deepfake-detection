@@ -1,10 +1,10 @@
-"""The Lip-Sync and Emotion pages: two encoders compared by cross-attention.
+"""The two cross-modal streams: encoders compared by cross-attention.
 
 Both streams are the same shape. One modality asks the questions (Query), the
 other supplies the evidence (Key and Value), and how cleanly the evidence answers
 is the signal. Lip-sync sends audio against mouth motion; emotion sends voice
 against facial expression. One renderer serves both, differing by the spec passed
-in.
+in, and both render as tabs of dashboard/pages/audiovisual.py.
 
 Neither pair of encoders exists yet: AV-HuBERT and Whisper are Stage 4,
 HSEmotions and Wav2Vec2 are Stage 5. So the page shows the two things that are
@@ -117,10 +117,14 @@ def decode_inputs(video_path: str, num_frames: int, window_sec: float, conf: flo
 
 
 def render(st, spec: dict, key: str, video_source: str):
-    """The whole page body. `video_source` is "mouths" or "faces"."""
+    """One stream's body, without a page title: the caller owns the page.
+
+    `video_source` is "mouths" or "faces". Returns early rather than calling
+    st.stop(), because both streams render as tabs of one page and stopping the
+    script would take the other tab down with it.
+    """
     from dashboard.lib import stream_pages, stream_ui, trace_ui
 
-    st.title(spec["title"])
     st.caption(spec["note"])
     st.info(spec["status"])
 
@@ -131,7 +135,7 @@ def render(st, spec: dict, key: str, video_source: str):
     st.caption("Produced by `preprocessing.ops`, the same code the batch pipeline runs. These "
                "are the tensors the encoders will read once they exist.")
     if video_path is None:
-        st.stop()
+        return
 
     with st.spinner("Decoding the clip…"):
         data = decode_inputs(video_path, num_frames, window_sec)

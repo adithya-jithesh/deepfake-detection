@@ -1,4 +1,4 @@
-"""The Streams hub and its three subpages render, with and without a clip.
+"""The Streams hub and its subpages render, with and without a clip.
 
 The subpages inherit their clip from the Preprocessing page through pp_row and
 pp_video_path, so seeding those two keys is what "a clip is selected" means here.
@@ -16,9 +16,10 @@ from streamlit.testing.v1 import AppTest
 from dashboard.lib import stream_pages
 
 HUB = "dashboard/pages/streams.py"
-SUBPAGES = ["dashboard/pages/stream_visual.py",
-            "dashboard/pages/stream_lipsync.py",
-            "dashboard/pages/stream_emotion.py"]
+VISUAL = "dashboard/pages/stream_visual.py"
+# Lip-sync and emotion are tabs of one page now, so there is one path for both.
+AUDIOVISUAL = "dashboard/pages/audiovisual.py"
+SUBPAGES = [VISUAL, AUDIOVISUAL]
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -54,10 +55,9 @@ def test_hub_renders_and_lists_every_stream():
 
 def test_hub_reports_the_width_fusion_would_receive():
     at = _page(HUB)
-    labels = {m.label: m.value for m in at.metric}
-    assert "Concatenated width" in labels
     # three streams enabled by default, each projecting to the shared 256
-    assert labels["Concatenated width"] == "768"
+    assert any("-> " in c.value and "[768]" in c.value for c in at.code), \
+        [c.value for c in at.code]
 
 
 def test_hub_offers_no_training_control():
@@ -75,13 +75,13 @@ def test_subpages_render_without_a_clip():
 
 
 def test_visual_page_waits_for_a_run_instead_of_showing_stale_pictures():
-    at = _page(SUBPAGES[0])
+    at = _page(VISUAL)
     assert any("nothing to show until" in i.value for i in at.info)
     assert not at.metric, "no numbers before a forward pass has produced any"
 
 
 def test_visual_page_offers_every_backbone_and_no_training():
-    at = _page(SUBPAGES[0])
+    at = _page(VISUAL)
     options = at.segmented_control[0].options
     for name, _backbone in stream_pages.VISUAL_MODELS.values():
         assert name in options, name
@@ -90,7 +90,7 @@ def test_visual_page_offers_every_backbone_and_no_training():
 
 def test_hub_settings_reach_the_subpage():
     """The hub configures, the subpage runs, so the settings have to survive the trip."""
-    at = _page(SUBPAGES[0], stream_cfg_xception={**stream_pages.DEFAULTS,
+    at = _page(VISUAL, stream_cfg_xception={**stream_pages.DEFAULTS,
                                                  "temporal": "GRU", "dim": 512},
                visual_backbone="xception")
     assert at.selectbox(key="visual_xception_temporal").value == "GRU"
@@ -100,16 +100,16 @@ def test_hub_settings_reach_the_subpage():
 def test_cross_modal_pages_label_the_attention_view_as_a_mechanism():
     """A bright attention diagonal reads as a finding, so it must be denied in place."""
     row, path = _a_clip()
-    for page in SUBPAGES[1:]:
-        at = _page(page, pp_row=row, pp_video_path=path)
-        warnings = " ".join(w.value for w in at.warning)
-        assert "mechanism, not a measurement" in warnings, page
-        assert "random" in warnings.lower(), page
+    at = _page(AUDIOVISUAL, pp_row=row, pp_video_path=path)
+    warnings = " ".join(w.value for w in at.warning)
+    # Both tabs render on every run, so one page carries both denials.
+    assert warnings.count("mechanism, not a measurement") == 2
+    assert "random" in warnings.lower()
 
 
 def test_cross_modal_pages_show_the_real_preprocessed_inputs():
     row, path = _a_clip()
-    at = _page(SUBPAGES[1], pp_row=row, pp_video_path=path)
+    at = _page(AUDIOVISUAL, pp_row=row, pp_video_path=path)
     subheaders = [s.value for s in at.subheader]
     assert "1 · Inputs" in subheaders
     assert "3 · Cross-attention" in subheaders

@@ -372,36 +372,32 @@ def render_visual():
         else:
             r.caption("Not produced" + SKIPPED)
 
+    # The steps above already showed these pixels twice. What this section adds is
+    # the tensor contract, so that is what it leads with; the thumbnails sit
+    # behind an expander for when you want to confirm the last step landed.
     st.divider()
-    st.header("Visual model input")
-    st.caption(f"Face tensor `{tuple(model_faces.shape)}` to the visual stream, "
-               "shown de-normalized.")
-    disp_model = []
-    for f in model_faces:
-        hwc = np.transpose(f, (1, 2, 0))
-        if do_norm:
-            hwc = hwc * C.IMAGENET_STD + C.IMAGENET_MEAN
-        disp_model.append(np.clip(hwc * 255, 0, 255).astype(np.uint8))
-    for start in range(0, len(disp_model), 8):
-        cols = st.columns(8)
-        for j, col in enumerate(cols):
-            if start + j < len(disp_model):
-                col.image(disp_model[start + j], width="stretch")
+    st.subheader("What the model receives")
     st.code(f"faces : shape={tuple(model_faces.shape)} dtype={model_faces.dtype} "
-            f"range=[{model_faces.min():.3f}, {model_faces.max():.3f}]", language="text")
+            f"range=[{model_faces.min():.3f}, {model_faces.max():.3f}]"
+            + (f"\nmouth : shape={tuple(model_mouth.shape)} dtype={model_mouth.dtype} "
+               f"range=[{model_mouth.min():.3f}, {model_mouth.max():.3f}]"
+               if model_mouth is not None else ""), language="text")
+    st.caption("The face tensor feeds the visual and emotion streams. The mouth tensor is a "
+               "separate input to the lip-sync stream, not a replacement."
+               if model_mouth is not None else
+               "The face tensor feeds the visual and emotion streams. Turn on the mouth branch "
+               "above to produce the lip-sync stream's input as well.")
 
-    if model_mouth is not None:
-        st.divider()
-        st.header("Mouth model input")
-        st.caption(f"Mouth tensor `{tuple(model_mouth.shape)}` to the lip-sync stream "
-                   "(AV-HuBERT), separate from the face tensor above.")
-        for start in range(0, len(mouth_crops), 8):
-            cols = st.columns(8)
-            for j, col in enumerate(cols):
-                if start + j < len(mouth_crops):
-                    col.image(mouth_crops[start + j], width="stretch")
-        st.code(f"mouth : shape={tuple(model_mouth.shape)} dtype={model_mouth.dtype} "
-                f"range=[{model_mouth.min():.3f}, {model_mouth.max():.3f}]", language="text")
+    with st.expander("Show the final tensors as images"):
+        disp_model = []
+        for f in model_faces:
+            hwc = np.transpose(f, (1, 2, 0))
+            if do_norm:
+                hwc = hwc * C.IMAGENET_STD + C.IMAGENET_MEAN
+            disp_model.append(np.clip(hwc * 255, 0, 255).astype(np.uint8))
+        show_frames(st, disp_model, "Face, de-normalized")
+        if model_mouth is not None:
+            show_frames(st, mouth_crops, "Mouth 96²")
 
 
 # =============================== AUDIO ===================================== #
@@ -541,12 +537,13 @@ def render_audio():
             # The only audio step with no plot of its own when off, so it says so.
             r.caption("Mel-spectrogram" + SKIPPED)
 
+    # Same heading as the Visual tab, so both tabs end the same way.
     st.divider()
-    st.header("Audio model input")
-    st.caption(f"Audio windows `{tuple(model_audio.shape)}` @ {media.AUDIO_SR} Hz "
-               "to the cross-modal streams.")
+    st.subheader("What the model receives")
     st.code(f"audio : shape={tuple(model_audio.shape)} dtype={model_audio.dtype} "
             f"range=[{model_audio.min():.3f}, {model_audio.max():.3f}]", language="text")
+    st.caption(f"One {media.AUDIO_SR} Hz window per frame timestamp, read by both cross-modal "
+               "streams. There is no standalone audio classifier.")
 
 
 config_tab, visual_tab, audio_tab = st.tabs(["Config", "Visual", "Audio"])

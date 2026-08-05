@@ -1,14 +1,11 @@
-from pathlib import Path
-
 from streamlit.testing.v1 import AppTest
 
-# The Overview page is the landing page: the problem, the architecture as one
-# diagram, an honest build status, and how to use the dashboard. The in-depth
-# reference lives on the Documentation page (see test_documentation_smoke.py).
+# The Overview page is the landing page: the problem, what preprocessing hands
+# over, an honest build status, and where to go next. It is deliberately short,
+# and the architecture diagram it used to carry has been taken off it. The
+# in-depth reference lives on the Documentation page (see
+# test_documentation_smoke.py).
 # Overview must stay static, no model loads, no decoding, no data/ access.
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
 
 def _page():
     at = AppTest.from_file("dashboard/pages/overview.py", default_timeout=30).run()
@@ -18,14 +15,12 @@ def _page():
 
 def test_overview_has_the_four_landing_sections():
     headers = [h.value for h in _page().header]
-    assert headers == ["The problem", "Architecture", "Status", "The pages"]
+    assert headers == ["The problem", "What preprocessing produces", "Status", "Where to go"]
 
 
-def test_architecture_diagram_is_present_and_rendered():
-    """The diagram carries the architecture explanation, so a missing file is a bug."""
-    assert (REPO_ROOT / "assets" / "flow.png").is_file()
-    # The page warns instead of rendering when the asset is missing.
-    assert not _page().warning
+def test_overview_carries_no_images():
+    """The diagram was removed to keep the landing page short. It lives in the README."""
+    assert not _page().get("imgs")
 
 
 def test_overview_carries_the_tensor_contract():

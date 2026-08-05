@@ -7,17 +7,18 @@ from dashboard.lib import locked
 # nav and draws the list with st.page_link so it can pass disabled=True, which
 # st.navigation has no way to express.
 #
-# Streams is live, and its three per-stream pages are indented beneath it.
+# Streams is live, and its two per-stream pages are indented beneath it.
+# Lip-sync and emotion share the Audio-Visual page as tabs.
 
 LOCKED_PAGES = [
     "dashboard/pages/fusion.py",
     "dashboard/pages/explainability.py",
 ]
 
-EXPECTED_NAV_ORDER = ["Overview", "Preprocessing", "Streams", "Visual", "Lip-Sync", "Emotion",
+EXPECTED_NAV_ORDER = ["Overview", "Preprocessing", "Streams", "Visual", "Audio-Visual",
                       "Fusion", "Explainability", "Documentation"]
 
-STREAM_CHILDREN = ["Visual", "Lip-Sync", "Emotion"]
+STREAM_CHILDREN = ["Visual", "Audio-Visual"]
 
 
 def _nav_links():

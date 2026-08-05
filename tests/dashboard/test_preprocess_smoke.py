@@ -63,13 +63,18 @@ def test_config_shows_the_preview_once_a_clip_is_selected():
 
 
 def test_visual_tab_renders_once_a_clip_is_selected():
-    headers = [h.value for h in _with_clip().header]
-    assert "Visual pipeline" in headers
-    assert "Visual model input" in headers
+    at = _with_clip()
+    assert "Visual pipeline" in [h.value for h in at.header]
+    # Both tabs end on the tensor contract under the same heading.
+    assert "What the model receives" in [s.value for s in at.subheader]
 
 
-def test_audio_tab_renders_once_a_clip_is_selected():
-    assert "Audio pipeline" in [h.value for h in _with_clip().header]
+def test_both_tabs_end_on_the_tensor_the_model_receives():
+    at = _with_clip()
+    assert "Audio pipeline" in [h.value for h in at.header]
+    contract = " ".join(c.value for c in at.code)
+    assert "faces : shape=" in contract
+    assert "audio : shape=" in contract
 
 
 def test_dataset_is_discovered_and_refresh_rescans():
@@ -126,17 +131,16 @@ def test_done_closes_the_picker():
 
 def test_visual_mouth_branch_adds_separate_mouth_model_input():
     at = _with_clip(v_mouth=True)             # detection defaults on
-    headers = [h.value for h in at.header]
-    assert "Visual model input" in headers    # face output still present
-    assert "Mouth model input" in headers     # mouth is a separate, parallel output
+    contract = " ".join(c.value for c in at.code)
+    assert "faces : shape=" in contract       # face output still present
+    assert "mouth : shape=" in contract       # mouth is a separate, parallel output
 
 
-def test_mouth_branch_runs_mtcnn_of_its_own_when_the_face_crop_is_off():
-    # The mouth ROI comes from MTCNN's mouth-corner landmarks, so it must be
-    # produced whether or not the face-crop step is enabled. It used to warn and
-    # produce nothing.
+def test_mouth_branch_detects_on_its_own_when_the_face_crop_is_off():
+    # The mouth ROI comes from the detector's mouth-corner landmarks, so it must
+    # be produced whether or not the face-crop step is enabled. It used to warn
+    # and produce nothing.
     at = _with_clip(v_mouth=True, v_detect=False)
-    headers = [h.value for h in at.header]
-    assert "Mouth model input" in headers
+    assert "mouth : shape=" in " ".join(c.value for c in at.code)
     # and no "enable face detection first" nag, which is what it used to show
     assert not any("Enable face detection" in w.value for w in at.warning)

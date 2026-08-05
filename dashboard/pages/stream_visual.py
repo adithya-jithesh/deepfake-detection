@@ -48,23 +48,26 @@ key = next((k for k in keys if names[k] == chosen_name), keys[0])
 st.session_state["visual_backbone"] = key
 backbone_name = stream_pages.VISUAL_MODELS[key][1]
 
-with st.container(border=True):
-    st.markdown("**Architecture**")
-    st.caption(f"`{backbone_name}`  ·  shared with the Streams hub, so a change here follows you "
-               "back there.")
-    stream_pages.render_config_controls(st, key, ns="visual")
-
 # Everything below is stored against THIS backbone, so switching backbone swaps
 # the whole run: its controls, its checkpoint and its trace.
 run_store = sticky.run_state(key)
 
-with st.container(border=True):
+# Setup collapses once this backbone has a run. The controls matter while you are
+# setting a run up and are noise while you are reading one, and keeping all three
+# boxes open forever pushed the result itself below the fold. Read after the
+# backbone is known, so switching to one that has never run reopens it.
+setup = st.expander(f"Set up the run  ·  `{backbone_name}`",
+                    expanded=run_store["trace"] is None)
+
+with setup:
+    st.markdown("**Architecture**")
+    stream_pages.render_config_controls(st, key, ns="visual")
+
     st.markdown("**Weights**")
     checkpoint = stream_ui.render_checkpoint_picker(st, key, ns=f"visual_{key}",
                                                     store=run_store)
 
-with st.container(border=True):
-    st.markdown("**Run**")
+    st.markdown("**Clip**")
     video_path = stream_pages.render_inherited_clip(st)
     config = stream_pages.build_config(key)
     # The frame count follows the Preprocessing page's slider, so lowering it
@@ -78,7 +81,7 @@ with st.container(border=True):
     if run_store["detail"] > last_frame:
         run_store["detail"] = last_frame
         st.session_state.pop(detail_key, None)
-    c1, c2, c3 = st.columns([2, 2, 3])
+    c1, c2 = st.columns(2)
     detail_frame = c1.number_input(
         "Detail frame", 0, last_frame, key=detail_key,
         **sticky.widget_default(run_store, "detail", detail_key),
@@ -90,8 +93,11 @@ with st.container(border=True):
              "Ignored once a checkpoint is loaded.")
     seed = c2.number_input("Seed", 0, 999999, int(run_store["seed"]),
                            key=f"visual_seed_{key}", disabled=not fixed_seed)
-    run = c3.button("Run this clip through the model", type="primary", width="stretch",
-                    disabled=video_path is None, key="visual_run")
+
+# Outside the expander on purpose: it collapses once a run exists, and the one
+# control you always need is the one that starts the next run.
+run = st.button("Run this clip through the model", type="primary", width="stretch",
+                disabled=video_path is None, key="visual_run")
 
 run_store.update(detail=int(detail_frame), fixed_seed=bool(fixed_seed), seed=int(seed))
 

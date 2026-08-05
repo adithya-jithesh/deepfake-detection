@@ -12,8 +12,8 @@ Overview page.
 
 STREAMS = {
     "title": "Streams",
-    "note": "Three feature streams feed fusion. Each has its own page, where one clip is walked "
-            "through the model a stage at a time.",
+    "note": "Five feature streams feed fusion, on two pages: Visual walks one clip through one "
+            "backbone a stage at a time, and Audio-Visual holds the two cross-modal streams.",
     "views": [
         ("Visual", "Xception, EfficientNet-B0 and DINOv3 over the face-crop sequence. Configure "
                    "the temporal model, hidden size, embedding dim and freezing, then run a clip "

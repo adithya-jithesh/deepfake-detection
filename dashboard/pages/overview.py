@@ -1,8 +1,8 @@
 """Overview: the landing page.
 
-States the problem, shows the architecture as one diagram, and says what is
-built. How anything works belongs on the Documentation page; this page links
-there instead of explaining it twice.
+Says what the problem is, what the system produces, and what is built. How
+anything works belongs on the Documentation page; this page links there instead
+of explaining it twice.
 
 This is also the one place that states the "no training here" rule, so the other
 pages do not each repeat it.
@@ -19,8 +19,6 @@ if str(_REPO_ROOT) not in sys.path:
 
 import streamlit as st
 
-DIAGRAM = _REPO_ROOT / "assets" / "flow.png"
-
 # app.py sets layout="wide" because the Preprocessing page needs the room for its
 # 8-per-row frame grids, and Streamlit has no per-page override. This page is
 # almost entirely prose, and prose set across 1200px is genuinely hard to read, so
@@ -36,50 +34,30 @@ with body:
 
     st.header("The problem")
     st.markdown("""
-"Deepfake" is not one thing, and the kinds hide in different places. FakeAVCeleb contains three
-families, none of them a corner case:
+"Deepfake" is not one thing, and the kinds hide in different places.
 
 | Family | Methods | Clips | Where the evidence is |
 |---|---|---|---|
-| **Face swap** | `fsgan`, `faceswap` | 4,694 | In the pixels. The whole face is synthetic, so blending seams, colour drift and warping are everywhere. The tractable case. |
-| **Lip-sync repaint** | `wav2lip` and its combinations | 15,872 | Barely in the pixels. Only the mouth is repainted, so the artifact budget is tiny and compression erases most of it. |
+| **Face swap** | `fsgan`, `faceswap` | 4,694 | In the pixels. The whole face is synthetic. The tractable case. |
+| **Lip-sync repaint** | `wav2lip` | 15,872 | Barely in the pixels. Only the mouth is repainted, and compression erases most of it. |
 | **Voice clone** | `rtvc` | 500 | Nowhere in the pixels. The video track is genuine. |
 
-No single detector covers all three. What the last two cannot repair is agreement between the two
-tracks. A real recording captures one physical event twice, as light off a moving mouth and as the
-sound that mouth made. Synthesis breaks the correspondence, and it stays broken after compression
-and resolution loss. So alongside the artifact detectors this system measures disagreement between
-face and voice, rather than asking whether a voice sounds synthetic, which is why it has no
-standalone audio classifier.
+What the last two cannot repair is agreement between the two tracks. A real recording captures one
+physical event twice, as light off a moving mouth and as the sound that mouth made, and synthesis
+breaks that correspondence in a way compression does not. So alongside the artifact detectors this
+system measures disagreement between face and voice, which is why it has no standalone audio
+classifier.
 """)
 
-    st.header("Architecture")
-
-    # Portrait diagram, inset again inside the already-bounded column so it does
-    # not tower over the text it illustrates.
-    _, diagram_col, _ = st.columns([1, 5, 1])
-    with diagram_col:
-        if DIAGRAM.exists():
-            st.image(str(DIAGRAM), width="stretch")
-        else:
-            st.warning(f"Architecture diagram not found at `{DIAGRAM.relative_to(_REPO_ROOT)}`.")
-
-    st.markdown("""
-Preprocessing samples 16 timestamps per clip and runs a video path and an audio path over them,
-producing three tensors:
-""")
+    st.header("What preprocessing produces")
     st.code("""faces  [16, 3, 224, 224]   ->  visual streams, emotion stream
 mouth  [16, 3,  96,  96]   ->  lip-sync stream
 audio  [16, 5600]          ->  lip-sync stream, emotion stream""", language="text")
     st.markdown("""
-Both paths are indexed by the **same 16 timestamps**, so frame *i* and audio window *i* describe the
-same instant. Without that, every clip would look desynchronised and the cross-modal streams would
-measure the pipeline rather than the forgery.
-
-Each of the five streams emits a 256-dimensional embedding rather than a score. Fusion concatenates
-them and learns from the combination, so it can represent a conjunction like "artifact evidence is
-weak but synchrony evidence is strong". That conjunction is what separates one manipulation family
-from another, and no weighted average of five scores can express it.
+All three are indexed by the **same 16 timestamps**, so frame *i* and audio window *i* describe the
+same instant. Each of the five streams then emits a 256-dimensional embedding rather than a score,
+so fusion can represent "artifact evidence is weak but synchrony evidence is strong". That
+conjunction is what no weighted average of five scores can express.
 """)
 
     st.header("Status")
@@ -97,20 +75,16 @@ from another, and no weighted average of five scores can express it.
                "in-distribution. The crop has changed since then, so that is the bar to re-clear "
                "rather than a current result.")
 
-    st.header("The pages")
+    st.header("Where to go")
     st.markdown("""
-**Preprocessing** is the working page. Pick a clip or upload your own video, then step through the
-visual and audio tabs. Every step is a toggle, applied cumulatively, ending in the exact tensor a
-model would receive.
+**Preprocessing** is the working page: pick a clip or upload a video, then step through the visual
+and audio tabs to the exact tensor a model receives.
 
-**Streams** picks that tensor up. The hub configures all three streams at once, and a page per
-stream walks one clip through the model a stage at a time: what each backbone stage responded to,
-how the frame sequence collapses into one vector, and what fusion ends up reading.
+**Streams** picks that tensor up, with a page per stream that walks one clip through the model a
+stage at a time. **Audio-Visual** holds the two cross-modal streams.
 
-**Fusion** and **Explainability** are locked. Each says what will land there and what unlocks it.
-
-**Documentation** covers how every step works, what each model does, and how fusion, evaluation and
-the splits are designed.
+**Fusion** and **Explainability** are locked, and each says what unlocks it. **Documentation**
+covers how every step works.
 """)
     st.info("Nothing in this dashboard trains a model or writes to `data/processed/`. Training runs "
             "elsewhere as a background script or a Kaggle run, tracked in W&B; what comes back here "
